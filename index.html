@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Carteira Recomendada para Associados</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Assessoria de investimentos</p>
+          <h1>Carteira recomendada para associados</h1>
+          <p class="hero-copy">
+            Monte uma proposta por perfil de risco, valor investido, horizonte e cenário de mercado, com
+            balanceamento, gráficos, tabela mensal e relatório em PDF.
+          </p>
+        </div>
+        <div class="market-panel" aria-live="polite">
+          <div>
+            <span>Selic meta</span>
+            <strong id="selicValue">Carregando...</strong>
+          </div>
+          <div>
+            <span>IPCA 12m</span>
+            <strong id="ipcaValue">Carregando...</strong>
+          </div>
+          <div>
+            <span>Atualização</span>
+            <strong id="marketUpdated">Hoje</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace">
+        <aside class="controls" aria-label="Parâmetros da carteira">
+          <div class="field">
+            <label for="investorName">Associado</label>
+            <input id="investorName" type="text" value="Associado Sicredi" />
+          </div>
+
+          <div class="field">
+            <label for="amount">Novo valor a investir</label>
+            <input id="amount" class="currency-input" type="text" inputmode="decimal" value="R$ 50.000,00" />
+          </div>
+
+          <div class="field">
+            <label for="personType">Tipo de associado</label>
+            <select id="personType">
+              <option value="pf" selected>Pessoa Física</option>
+              <option value="pj">Pessoa Jurídica</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="profile">Perfil de risco</label>
+            <select id="profile">
+              <option value="conservador">Conservador</option>
+              <option value="moderado" selected>Moderado</option>
+              <option value="arrojado">Arrojado</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="horizon">Horizonte</label>
+            <select id="horizon">
+              <option value="6">6 meses</option>
+              <option value="12" selected>12 meses</option>
+              <option value="24">24 meses</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="monthlyContribution">Aporte mensal opcional</label>
+            <input id="monthlyContribution" class="currency-input" type="text" inputmode="decimal" value="R$ 0,00" />
+          </div>
+
+          <div class="button-row">
+            <button class="primary" id="rebalanceBtn" type="button">Rebalancear</button>
+            <button class="secondary" id="pdfBtn" type="button">Gerar PDF</button>
+          </div>
+
+          <div class="holdings-editor">
+            <div class="section-title small">
+              <h3>Carteira atual</h3>
+              <button class="icon-action" id="addHoldingBtn" type="button">Adicionar</button>
+            </div>
+            <div id="holdingsRows" class="holding-rows"></div>
+          </div>
+
+          <div class="notice">
+            Dados de mercado são consultados em APIs públicas do Banco Central quando disponíveis.
+            Rentabilidades dos produtos são premissas editáveis para simulação e não constituem promessa de retorno.
+            A adequação muda conforme Pessoa Física ou Jurídica.
+          </div>
+        </aside>
+
+        <section id="report" class="report">
+          <div class="report-header">
+            <div>
+              <p class="eyebrow">Recomendação</p>
+              <h2 id="reportTitle">Carteira Moderada</h2>
+            </div>
+            <div class="score-card">
+              <span>Retorno projetado 12m</span>
+              <strong id="portfolioReturn">0,00%</strong>
+            </div>
+            <div class="score-card">
+              <span>Retorno líquido no período</span>
+              <strong id="portfolioNetValue">R$ 0,00</strong>
+            </div>
+            <div class="score-card">
+              <span>Risco médio</span>
+              <strong id="portfolioRisk">Médio</strong>
+            </div>
+            <div class="score-card">
+              <span>Suitability</span>
+              <strong id="suitabilityType">PF</strong>
+            </div>
+          </div>
+
+          <div class="chart-grid">
+            <div class="chart-box">
+              <h3>Alocação recomendada</h3>
+              <canvas id="allocationChart" height="260"></canvas>
+            </div>
+            <div class="chart-box">
+              <h3>Rentabilidade mensal estimada</h3>
+              <canvas id="returnChart" height="260"></canvas>
+            </div>
+          </div>
+
+          <div class="section-title">
+            <h3>Balanceamento da carteira</h3>
+            <span id="totalAllocated">R$ 0,00</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Investimento</th>
+                  <th>Categoria Sicredi</th>
+                  <th>Risco</th>
+                  <th>Participação</th>
+                  <th>Valor</th>
+                  <th>Atual</th>
+                  <th>Movimento</th>
+                  <th>Rentab. atual</th>
+                  <th>Rentab. bruta 12m</th>
+                  <th>Rentab. líquida 12m</th>
+                  <th>Retorno líquido período</th>
+                  <th>Adequação</th>
+                  <th>Comentário técnico</th>
+                </tr>
+              </thead>
+              <tbody id="allocationRows"></tbody>
+            </table>
+          </div>
+
+          <div class="section-title">
+            <h3>Tabela de rentabilidade - 12 meses</h3>
+            <span>projeção por produto</span>
+          </div>
+          <div class="table-wrap compact">
+            <table>
+              <thead id="monthlyHead"></thead>
+              <tbody id="monthlyRows"></tbody>
+            </table>
+          </div>
+
+          <div class="section-title">
+            <h3>Imposto de renda por produto</h3>
+            <span>estimativa sobre rendimento</span>
+          </div>
+          <div class="table-wrap compact">
+            <table>
+              <thead>
+                <tr>
+                  <th>Investimento</th>
+                  <th>Tratamento</th>
+                  <th>Alíquota</th>
+                  <th>Base estimada</th>
+                  <th>IR estimado</th>
+                  <th>Rentab. bruta</th>
+                  <th>Rentab. líquida</th>
+                </tr>
+              </thead>
+              <tbody id="taxRows"></tbody>
+            </table>
+          </div>
+
+          <div class="insights">
+            <article>
+              <h3>Cenário econômico até 24 meses</h3>
+              <p id="economicScenario"></p>
+            </article>
+            <article>
+              <h3>Cenário político nacional e mundial</h3>
+              <p id="politicalScenario"></p>
+            </article>
+            <article>
+              <h3>Risco x retorno</h3>
+              <p id="riskReturnComment"></p>
+            </article>
+            <article>
+              <h3>Dados Sicredi em tempo real</h3>
+              <p id="sicrediScenario">Consultando produtos e conteúdos públicos do Sicredi...</p>
+            </article>
+          </div>
+
+          <footer class="report-footer">
+            Rentabilidade passada não garante a rentabilidade futura.
+          </footer>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>
